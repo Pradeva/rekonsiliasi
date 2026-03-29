@@ -1,0 +1,24 @@
+{
+  "name": "poc-rekon",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pradeva/rekonsiliasi.git"
+  },
+  "author": "Deva",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Pradeva/rekonsiliasi/issues"
+  },
+  "homepage": "https://github.com/Pradeva/rekonsiliasi#readme",
+  "description": "",
+  "dependencies": {
+    "express": "^5.2.1",
+    "sqlite3": "^6.0.1",
+    "uuid": "^13.0.0"
+  }
+}

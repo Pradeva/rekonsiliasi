@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POC Monitoring Dashboard Rekonsiliasi 3-Way</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#1e293b',
+                            950: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        /* Animasi pulsa untuk pill status yang aktif */
+        .status-pill-active {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased">
+
+    <nav class="bg-slate-900 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <svg class="w-8 h-8 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"></path></svg>
+                <h1 class="text-2xl font-bold">POC Monitoring <span class="text-teal-400">Rekonsiliasi</span></h1>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-full text-xs text-slate-400">
+                <div class="w-2 h-2 rounded-full bg-teal-500"></div>
+                Backend Connected (Local)
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-lg">
+                <p class="text-sm font-medium text-slate-400">Pending di Cache (Redis Sim)</p>
+                <p id="stats-pending" class="text-4xl font-extrabold text-white mt-1">0</p>
+                <p class="text-xs text-slate-500 mt-2">BILL_NO menunggu kelengkapan</p>
+            </div>
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-lg border-l-4 border-l-emerald-500">
+                <p class="text-sm font-medium text-slate-400">Berhasil MATCHED</p>
+                <p id="stats-matched" class="text-4xl font-extrabold text-emerald-400 mt-1">0</p>
+                <p class="text-xs text-slate-500 mt-2">Total transaksi identik</p>
+            </div>
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-lg border-l-4 border-l-rose-500">
+                <p class="text-sm font-medium text-slate-400">Terdapat DISPUTE / TIMEOUT</p>
+                <p id="stats-dispute" class="text-4xl font-extrabold text-rose-400 mt-1">0</p>
+                <p class="text-xs text-slate-500 mt-2">Perlu investigasi manual</p>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800">
+                <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    Manual Data Ingestion (Simulasi MQ)
+                </h2>
+                
+                <div class="space-y-4">
+                    <details class="bg-slate-800 rounded-lg group" open>
+                        <summary class="flex justify-between items-center font-medium cursor-pointer p-4 text-sky-300">
+                            1. Data dari Biller (JSON Standar)
+                            <span class="transition group-open:rotate-180">
+                                <svg fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                            </span>
+                        </summary>
+                        <form id="form-biller" class="p-4 pt-0 space-y-3 border-t border-slate-700">
+                            <input type="text" name="BILL_NO" placeholder="Nomor Tagihan (ex: 0532129400)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="number" name="TOTAL_AMOUNT" placeholder="Total Amount (ex: 250000)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="text" name="SOURCE_ACCOUNT" placeholder="Rekening Nasabah (ex: 0149872337100)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="text" name="REF_NO" placeholder="Ref No Biller (ex: 300864745311)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <button type="submit" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-medium py-2 px-4 rounded-md text-sm transition">Inject Biller Event</button>
+                        </form>
+                    </details>
+
+                    <details class="bg-slate-800 rounded-lg group">
+                        <summary class="flex justify-between items-center font-medium cursor-pointer p-4 text-violet-300">
+                            2. Data dari CDC (Stream Database)
+                            <span class="transition group-open:rotate-180">
+                                <svg fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                            </span>
+                        </summary>
+                        <form id="form-cdc" class="p-4 pt-0 space-y-3 border-t border-slate-700">
+                            <input type="text" name="SGNR1" placeholder="Narasi SGNR1 (Harus ada RINBUY & BILL_NO)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="number" name="SAAMA" placeholder="Amount CDC (SAAMA)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="text" name="SADRF" placeholder="Ref CDC (SADRF - 6 digit terakhir)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <button type="submit" class="w-full bg-violet-600 hover:bg-violet-500 text-white font-medium py-2 px-4 rounded-md text-sm transition">Inject CDC Event</button>
+                        </form>
+                    </details>
+
+                    <details class="bg-slate-800 rounded-lg group">
+                        <summary class="flex justify-between items-center font-medium cursor-pointer p-4 text-orange-300">
+                            3. Data dari Core Banking (Mutasi)
+                            <span class="transition group-open:rotate-180">
+                                <svg fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                            </span>
+                        </summary>
+                        <form id="form-core" class="p-4 pt-0 space-y-3 border-t border-slate-700">
+                            <input type="text" name="NAR1" placeholder="Narasi Core (NAR1 - Harus ada BILL_NO)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="number" name="AMOUNT" placeholder="Amount Core" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="text" name="ACC_DBT" placeholder="Rekening Debet (ACC_DBT)" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <input type="text" name="REFF_NO" placeholder="Ref No Core" required class="w-full bg-slate-900 border border-slate-700 rounded-md p-2 text-sm">
+                            <button type="submit" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-medium py-2 px-4 rounded-md text-sm transition">Inject Core Event</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800">
+                <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    Live Cache Monitor (Simulasi Redis)
+                </h2>
+                <div id="cache-container" class="space-y-3 h-[400px] overflow-y-auto pr-2 text-sm text-slate-400">
+                    <p class="text-center py-10 text-slate-600">Menunggu data masuk...</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-lg">
+            <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Hasil Rekonsiliasi Terakhir (SQLite Ledger)
+            </h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-slate-400 uppercase bg-slate-800 rounded-t-lg">
+                        <tr>
+                            <th class="px-4 py-3">Waktu</th>
+                            <th class="px-4 py-3">BILL_NO</th>
+                            <th class="px-4 py-3">Amount</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3">Alasan (Jika Dispute/Timeout)</th>
+                            <th class="px-4 py-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledger-body">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="detail-modal" class="fixed inset-0 bg-slate-950/80 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-white">Detail Audit Trail: <span id="modal-bill-no" class="text-teal-400"></span></h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 overflow-y-auto max-h-[60vh]">
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <h4 class="text-sky-400 font-bold text-sm mb-2 border-b border-slate-700 pb-2">📦 Payload Biller</h4>
+                    <pre id="modal-biller" class="text-xs text-slate-300 whitespace-pre-wrap break-words font-mono"></pre>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <h4 class="text-violet-400 font-bold text-sm mb-2 border-b border-slate-700 pb-2">🗄️ Stream CDC</h4>
+                    <pre id="modal-cdc" class="text-xs text-slate-300 whitespace-pre-wrap break-words font-mono"></pre>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <h4 class="text-orange-400 font-bold text-sm mb-2 border-b border-slate-700 pb-2">🏦 Mutasi Core</h4>
+                    <pre id="modal-core" class="text-xs text-slate-300 whitespace-pre-wrap break-words font-mono"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-5 right-5 bg-teal-600 text-white px-6 py-3 rounded-lg shadow-xl translate-y-20 transition-transform duration-300 ease-out z-50 flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+        <span id="toast-message">Event berhasil dimasukkan</span>
+    </div>
+
+    <script>
+        // --- GLOBAL VARIABLES & MODAL FUNCTIONS ---
+        window.ledgerCache = [];
+
+        function openModal(reconId) {
+            const row = window.ledgerCache.find(r => r.recon_id === reconId);
+            if(!row) return;
+
+            document.getElementById('modal-bill-no').innerText = row.bill_no;
+            
+            // Format JSON agar cantik, tampilkan pesan jika kosong (karena timeout/belum masuk)
+            const formatJSON = (dataStr) => dataStr ? JSON.stringify(JSON.parse(dataStr), null, 2) : 'Data Tidak Tersedia (Belum Masuk / Timeout)';
+            
+            document.getElementById('modal-biller').innerText = formatJSON(row.ev_biller);
+            document.getElementById('modal-cdc').innerText = formatJSON(row.ev_cdc);
+            document.getElementById('modal-core').innerText = formatJSON(row.ev_core);
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+            document.getElementById('detail-modal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+            document.getElementById('detail-modal').classList.remove('flex');
+        }
+
+        // Utility: Show Toast
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.innerText = message;
+            toast.classList.remove('bg-teal-600', 'bg-rose-600');
+            toast.classList.add(isError ? 'bg-rose-600' : 'bg-teal-600');
+            toast.classList.remove('translate-y-20');
+            setTimeout(() => toast.classList.add('translate-y-20'), 3000);
+        }
+
+        // Helper: Format Rupiah
+        function formatIDR(amount) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
+        }
+
+        // 1. FORM HANDLING
+        const forms = [
+            { id: 'form-biller', endpoint: '/api/ingest/biller' },
+            { id: 'form-cdc', endpoint: '/api/ingest/cdc' },
+            { id: 'form-core', endpoint: '/api/ingest/core' }
+        ];
+
+        forms.forEach(f => {
+            const formEl = document.getElementById(f.id);
+            formEl.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const formData = new FormData(formEl);
+                const payload = Object.fromEntries(formData.entries());
+                
+                // Konversi string amount menjadi angka
+                ['TOTAL_AMOUNT', 'SAAMA', 'AMOUNT'].forEach(key => {
+                    if (payload[key]) payload[key] = Number(payload[key]);
+                });
+
+                try {
+                    const response = await fetch(f.endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await response.json();
+                    if (response.ok) {
+                        showToast(`Data ${f.id.split('-')[1].toUpperCase()} berhasil dimasukkan.`);
+                        formEl.reset(); // Kosongkan form setelah sukses
+                        updateDashboard(); // Langsung update tampilan
+                    } else {
+                        throw new Error(result.error || 'Gagal mengirim data');
+                    }
+                } catch (error) {
+                    showToast(error.message, true);
+                }
+            });
+        });
+
+        // 2. DASHBOARD MONITORING DATA
+        async function updateDashboard() {
+            try {
+                // A. Update Cache Monitor
+                const cacheRes = await fetch('/api/monitor/cache');
+                const cacheData = await cacheRes.json();
+                const cacheContainer = document.getElementById('cache-container');
+                cacheContainer.innerHTML = ''; // Clear
+
+                const billNos = Object.keys(cacheData);
+                document.getElementById('stats-pending').innerText = billNos.length;
+
+                if (billNos.length === 0) {
+                    cacheContainer.innerHTML = '<p class="text-center py-10 text-slate-600">Cache kosong...</p>';
+                } else {
+                    billNos.forEach(billNo => {
+                        const status = cacheData[billNo];
+                        
+                        const card = document.createElement('div');
+                        card.className = 'bg-slate-800 p-4 rounded-lg border border-slate-700 flex justify-between items-center';
+                        
+                        // Buat Pill HTML
+                        const makePill = (label, active, color) => `
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${active ? `bg-${color}-950 text-${color}-300 border-${color}-800 status-pill-active` : 'bg-slate-900 text-slate-600 border-slate-700'}">
+                                ${label}
+                            </span>
+                        `;
+
+                        card.innerHTML = `
+                            <div>
+                                <p class="text-xs text-slate-500">BILL_NO</p>
+                                <p class="font-mono text-white text-base">${billNo}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                ${makePill('Biller', status.biller, 'sky')}
+                                ${makePill('CDC', status.cdc, 'violet')}
+                                ${makePill('Core', status.core, 'orange')}
+                            </div>
+                        `;
+                        cacheContainer.appendChild(card);
+                    });
+                }
+
+                // B. Update Ledger Table & Stats
+                const ledgerRes = await fetch('/api/monitor/ledger');
+                const ledgerData = await ledgerRes.json();
+                
+                window.ledgerCache = ledgerData; // Simpan ke global cache untuk modal
+                
+                const ledgerBody = document.getElementById('ledger-body');
+                ledgerBody.innerHTML = ''; // Clear
+
+                let matchedCount = 0;
+                let disputeCount = 0;
+
+                ledgerData.forEach(row => {
+                    if (row.status === 'MATCHED') matchedCount++;
+                    else disputeCount++;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b border-slate-800 hover:bg-slate-850/50';
+                    
+                    const time = new Date(row.time).toLocaleTimeString('id-ID');
+                    
+                    // Warna dinamis berdasarkan status
+                    let statusClass = 'bg-rose-950 text-rose-300 border-rose-800'; // Default Dispute
+                    if (row.status === 'MATCHED') statusClass = 'bg-emerald-950 text-emerald-300 border-emerald-800';
+                    if (row.status === 'TIMEOUT') statusClass = 'bg-amber-950 text-amber-300 border-amber-800';
+
+                    tr.innerHTML = `
+                        <td class="px-4 py-3 text-slate-400 whitespace-nowrap">${time}</td>
+                        <td class="px-4 py-3 font-mono text-white">${row.bill_no}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">${formatIDR(row.total_amount)}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 rounded text-xs font-bold border ${statusClass}">${row.status}</span>
+                        </td>
+                        <td class="px-4 py-3 text-xs ${row.status === 'MATCHED' ? 'text-slate-600' : 'text-rose-400'}">${row.reason || '-'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="openModal('${row.recon_id}')" class="bg-slate-700 hover:bg-slate-500 text-white px-3 py-1.5 rounded-md text-xs transition border border-slate-600">Detail</button>
+                        </td>
+                    `;
+                    ledgerBody.appendChild(tr);
+                });
+
+                document.getElementById('stats-matched').innerText = matchedCount;
+                document.getElementById('stats-dispute').innerText = disputeCount;
+
+            } catch (error) {
+                console.error('Error updating dashboard:', error);
+            }
+        }
+
+        // Auto-refresh data setiap 2 detik
+        setInterval(updateDashboard, 2000);
+
+        // Initial load
+        updateDashboard();
+
+    </script>
+</body>
+</html>
